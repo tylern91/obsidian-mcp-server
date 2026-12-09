@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -137,7 +138,7 @@ func TestService_PatchNote(t *testing.T) {
 		outsideFile := filepath.Join(t.TempDir(), "outside.md")
 		require.NoError(t, os.WriteFile(outsideFile, []byte("# Head\nbody"), 0644))
 		symlinkPath := filepath.Join(root, "Notes", "link.md")
-		require.NoError(t, os.Symlink(outsideFile, symlinkPath))
+		mustSymlink(t, outsideFile, symlinkPath)
 
 		err := svc.PatchNote(ctx, "Notes/link.md", vault.PatchOp{
 			Heading:  "Head",
@@ -523,6 +524,9 @@ func TestService_WriteNote_AppendUnreadableDoesNotClobber(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores file permissions")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no write-only file mode; chmod 0200 does not make a file unreadable")
 	}
 	ctx := context.Background()
 

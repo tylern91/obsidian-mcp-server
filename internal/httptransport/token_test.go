@@ -25,9 +25,7 @@ func TestLoadOrCreateToken_GeneratesAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat token file: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Errorf("token file permissions = %o, want 0600", perm)
-	}
+	requireOwnerOnly(t, "token file", info)
 
 	second, err := loadOrCreateToken(dir)
 	if err != nil {

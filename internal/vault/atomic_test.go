@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -63,9 +64,7 @@ func TestAtomicWrite_SymlinkedNoteKeepsLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(root, "link.md")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
+	mustSymlink(t, target, link)
 	svc := newService(root)
 
 	if err := svc.WriteNote(context.Background(), "link.md", "new", vault.WriteModeOverwrite); err != nil {
@@ -83,6 +82,9 @@ func TestAtomicWrite_SymlinkedNoteKeepsLink(t *testing.T) {
 }
 
 func TestAtomicWrite_PreservesMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not store POSIX permission bits; Perm() is 0666 or 0444 only")
+	}
 	root := t.TempDir()
 	note := filepath.Join(root, "m.md")
 	if err := os.WriteFile(note, []byte("x"), 0600); err != nil {
