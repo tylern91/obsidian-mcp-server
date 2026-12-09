@@ -184,6 +184,14 @@ tar -xf obsidian-mcp-<version>-darwin-arm64.tar.gz
 install -m 0755 obsidian-mcp-<version>-darwin-arm64/obsidian-mcp ~/.local/bin/obsidian-mcp
 ```
 
+#### Verify a download
+
+Release assets carry build-provenance attestations. Verify one with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify obsidian-mcp-<version>-darwin-arm64.tar.gz --repo tylern91/obsidian-mcp-server
+```
+
 ### Homebrew (macOS/Linux)
 
 ```bash

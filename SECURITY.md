@@ -22,6 +22,9 @@ Every PR that touches Go source runs `govulncheck ./...` against the
 dependency tree. A known-vulnerable dependency with no available fix blocks
 the merge.
 
+Release assets (binaries and the `.mcpb` bundle) carry build-provenance
+attestations; verify them with `gh attestation verify`.
+
 ## Threat model: vault filesystem access
 
 This server gives any connected MCP client (an editor, an agent, a chat

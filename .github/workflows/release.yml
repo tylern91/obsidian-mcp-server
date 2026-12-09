@@ -224,7 +224,8 @@ jobs:
           gh release create "${{ steps.ver.outputs.next }}" \
             --title "${{ steps.ver.outputs.next }}" \
             --notes-file /tmp/RELEASE_BODY.md \
-            --verify-tag
+            --verify-tag \
+            --draft
 
       - name: Dry-run notice
         if: steps.ctx.outputs.dry_run == 'true'
@@ -247,8 +248,12 @@ jobs:
   publish:
     needs: release
     if: needs.release.outputs.created == 'true'
+    # A called workflow cannot hold more than its caller grants.
     permissions:
       contents: write
+      pull-requests: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/publish-assets.yml
     with:
       version: ${{ needs.release.outputs.version }}
