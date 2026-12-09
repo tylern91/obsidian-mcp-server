@@ -2,8 +2,8 @@
 # set-version.sh — Rewrite every file that carries the release version.
 #
 # Usage: set-version.sh <X.Y.Z>
-# Updates internal/version/version.go and server.json (version, packages[0].version
-# and the .mcpb download URL). server.json's fileSha256 is left alone: the release
+# Updates internal/version/version.go, plugin/.claude-plugin/plugin.json and server.json
+# (version, packages[0].version and the .mcpb download URL). server.json's fileSha256 is left alone: the release
 # workflow fills it in from the published asset (see publish-assets.yml).
 set -Eeuo pipefail
 
@@ -28,4 +28,7 @@ jq --arg v "$ver" '
 ' "$root/server.json" > "$tmp"
 cat "$tmp" > "$root/server.json"
 
-echo "ok: version.go and server.json set to $ver"
+jq --arg v "$ver" '.version = $v' "$root/plugin/.claude-plugin/plugin.json" > "$tmp"
+cat "$tmp" > "$root/plugin/.claude-plugin/plugin.json"
+
+echo "ok: version.go, server.json and plugin.json set to $ver"

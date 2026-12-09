@@ -102,7 +102,7 @@ A PR that should ship in a release **finalizes its own release section** in
 1. Add `## [X.Y.Z] - YYYY-MM-DD` above the previous release heading.
 2. Run `bash scripts/set-version.sh X.Y.Z`. It bumps `const Version` in
    `internal/version/version.go` and the version fields and download URL in
-   `server.json`; `scripts/check-version-sync.sh` fails the PR if any of them
+   `server.json` and `plugin/.claude-plugin/plugin.json`; `scripts/check-version-sync.sh` fails the PR if any of them
    disagree with the changelog heading. `server.json`'s `fileSha256` is not
    known until the release is built, so after publishing, the release workflow
    opens a `skip-release` PR that records it. Merge that PR.

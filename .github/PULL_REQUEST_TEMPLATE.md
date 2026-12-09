@@ -11,6 +11,10 @@
 - [ ] `make build`
 - [ ] `govulncheck ./...` (if `go.mod`/`go.sum` changed)
 
+## Not verified
+
+<!-- Anything you could not run or check (a CI-only job, a platform you lack), or "none". -->
+
 <!--
 ## Migration
 
