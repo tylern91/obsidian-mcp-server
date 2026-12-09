@@ -92,7 +92,9 @@ func (s *Service) sanitizePath(op, relativePath string) (cleaned, absPath string
 
 	cleaned = filepath.Clean(relativePath)
 
-	if filepath.IsAbs(cleaned) {
+	// A rooted path ("/x", "\x") is relative to a drive on Windows, so IsAbs
+	// alone lets it through there; refuse it on every platform.
+	if filepath.IsAbs(cleaned) || strings.HasPrefix(cleaned, string(filepath.Separator)) {
 		return "", "", &PathError{Op: op, Path: relativePath, Err: ErrPathTraversal}
 	}
 
