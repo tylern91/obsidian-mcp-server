@@ -35,7 +35,7 @@ func TestHardening_Acceptance(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Join(dir, ".git"), 0o755))
 		target := filepath.Join(dir, ".git", "secret.md")
 		require.NoError(t, os.WriteFile(target, []byte("hidden"), 0o644))
-		require.NoError(t, os.Symlink(target, filepath.Join(dir, "Notes", "alias.md")))
+		mustSymlink(t, target, filepath.Join(dir, "Notes", "alias.md"))
 
 		read := callTool(t, c, "read_note", map[string]any{"path": "Notes/alias.md"})
 		assert.True(t, read.IsError, "read through a symlink to an ignored path must be blocked")
@@ -51,7 +51,7 @@ func TestHardening_Acceptance(t *testing.T) {
 		c, dir := newToolsClient(t)
 		outside := filepath.Join(t.TempDir(), "escape.md")
 		require.NoError(t, os.WriteFile(outside, []byte("outside"), 0o644))
-		require.NoError(t, os.Symlink(outside, filepath.Join(dir, "Notes", "escape.md")))
+		mustSymlink(t, outside, filepath.Join(dir, "Notes", "escape.md"))
 
 		read := callTool(t, c, "read_note", map[string]any{"path": "Notes/escape.md"})
 		assert.True(t, read.IsError, "read through an escaping symlink must be blocked")

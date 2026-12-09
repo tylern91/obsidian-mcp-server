@@ -108,9 +108,7 @@ func TestVault_Acceptance(t *testing.T) {
 		if err := os.WriteFile(target, []byte("escaped"), 0644); err != nil {
 			t.Fatalf("write outside target: %v", err)
 		}
-		if err := os.Symlink(target, filepath.Join(dir, "link.md")); err != nil {
-			t.Fatalf("symlink: %v", err)
-		}
+		mustSymlink(t, target, filepath.Join(dir, "link.md"))
 		filter := vault.NewPathFilter([]string{".obsidian", ".git"}, []string{".md"})
 		s := vault.New(dir, filter)
 		if _, err := s.ReadNote(ctx, "link.md"); err == nil {

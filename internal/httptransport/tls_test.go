@@ -55,9 +55,7 @@ func TestLoadOrCreateCert_GeneratesValidSelfSignedLeaf(t *testing.T) {
 		if err != nil {
 			t.Fatalf("stat %s: %v", path, err)
 		}
-		if perm := info.Mode().Perm(); perm != 0o600 {
-			t.Errorf("%s permissions = %o, want 0600", path, perm)
-		}
+		requireOwnerOnly(t, path, info)
 	}
 }
 
@@ -148,9 +146,7 @@ func TestLoadOrCreateCert_RegeneratesExpiredAndNearExpiry(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if info.Mode().Perm() != 0o600 {
-					t.Errorf("%s mode = %o, want 0600", n, info.Mode().Perm())
-				}
+				requireOwnerOnly(t, n, info)
 			}
 			entries, _ := os.ReadDir(dir)
 			if len(entries) != 2 {

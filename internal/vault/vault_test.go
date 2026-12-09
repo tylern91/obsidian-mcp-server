@@ -127,7 +127,7 @@ func TestService_ResolvePath(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ResolvePath(%q) unexpected error: %v", tc.inputPath, err)
 			}
-			if tc.wantSuffix != "" && !strings.HasSuffix(got, tc.wantSuffix) {
+			if tc.wantSuffix != "" && !strings.HasSuffix(filepath.ToSlash(got), tc.wantSuffix) {
 				t.Errorf("ResolvePath(%q) = %q, want suffix %q", tc.inputPath, got, tc.wantSuffix)
 			}
 		})

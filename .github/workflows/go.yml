@@ -99,9 +99,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        toolchain: ["1.27", "stable"]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+        include:
+          - {os: ubuntu-latest, toolchain: "1.27"}
+          - {os: ubuntu-latest, toolchain: stable}
+          - {os: macos-latest, toolchain: stable}
+          - {os: windows-latest, toolchain: stable}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -111,9 +118,10 @@ jobs:
         with:
           go-version: ${{ matrix.toolchain }}
           cache: true
+      # -race needs cgo; windows-latest ships MinGW gcc, so it runs there too.
       - run: go test -race -coverprofile=coverage.out ./...
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.toolchain == 'stable'
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         with:
           name: coverage
           path: coverage.out

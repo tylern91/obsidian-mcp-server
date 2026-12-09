@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -23,6 +24,10 @@ esac
 // repo path, the two short hashes, and an env that puts a stub gh first on PATH.
 func fixture(t *testing.T) (dir, alpha, bump string, env []string) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		// PATH may resolve bash to the WSL launcher, and the stub gh is a POSIX script.
+		t.Skip("script test targets POSIX shells; the stamp script runs on Linux in release.yml")
+	}
 	for _, bin := range []string{"git", "bash"} {
 		if _, err := exec.LookPath(bin); err != nil {
 			t.Skipf("%s not available", bin)
