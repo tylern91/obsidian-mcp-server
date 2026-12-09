@@ -162,6 +162,33 @@ func TestSessionResolver_MissingCredentialHashBindsToEmpty(t *testing.T) {
 	}
 }
 
+func TestSessionResolver_NilRequestBindsToEmptyHash(t *testing.T) {
+	store := newSessionStore(time.Minute)
+	resolver := &sessionResolver{store: store}
+
+	mgr, ok := resolver.ResolveSessionIdManager(nil).(*boundSessionIdManager)
+	if !ok {
+		t.Fatalf("ResolveSessionIdManager(nil) returned %T, want *boundSessionIdManager", resolver.ResolveSessionIdManager(nil))
+	}
+	if mgr.credentialHash != "" {
+		t.Errorf("nil-request manager credentialHash = %q, want empty", mgr.credentialHash)
+	}
+
+	owner := &boundSessionIdManager{store: store, credentialHash: "cred-owner"}
+	id := owner.Generate()
+
+	if _, err := mgr.Validate(id); err != errCredentialMismatch {
+		t.Errorf("nil-request Validate(token-bound session) error = %v, want errCredentialMismatch", err)
+	}
+	isNotAllowed, err := mgr.Terminate(id)
+	if err != errCredentialMismatch || !isNotAllowed {
+		t.Errorf("nil-request Terminate(token-bound session) = (%v, %v), want (true, errCredentialMismatch)", isNotAllowed, err)
+	}
+	if _, err := owner.Validate(id); err != nil {
+		t.Errorf("owner Validate after nil-request Terminate: %v, want nil", err)
+	}
+}
+
 // fakeClock is an injectable clock so lifetime tests never sleep.
 type fakeClock struct{ now time.Time }
 

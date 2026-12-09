@@ -155,6 +155,11 @@ type sessionResolver struct {
 }
 
 func (r *sessionResolver) ResolveSessionIdManager(req *http.Request) mcpserver.SessionIdManager {
+	// mcp-go resolves a manager with a nil request when it closes sessions or
+	// sweeps idle ones; there is no credential then, so bind to the empty hash.
+	if req == nil {
+		return &boundSessionIdManager{store: r.store}
+	}
 	hash, ok := credentialHashFromContext(req.Context())
 	if !ok {
 		// The auth middleware runs before this is ever reached in the real
