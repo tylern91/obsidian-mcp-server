@@ -181,9 +181,22 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -Eeuo pipefail
-          assets="$(gh api "repos/${{ github.repository }}/releases/tags/${VERSION}" -q '.assets')"
-          darwin_sha="$(printf '%s' "$assets" | jq -r '.[] | select(.name | test("darwin-arm64.tar.gz.sha256$")) | .browser_download_url' | xargs -r -I{} curl -fsSL {} | awk '{print $1}')"
-          linux_sha="$(printf '%s' "$assets" | jq -r '.[] | select(.name | test("linux-amd64.tar.gz.sha256$")) | .browser_download_url' | xargs -r -I{} curl -fsSL {} | awk '{print $1}')"
+          repo="${{ github.repository }}"
+          tmp="$(mktemp -d)"
+          # The release is a draft here: public download URLs 404, so use the API.
+          if ! gh release download "$VERSION" --repo "$repo" \
+            -p '*darwin-arm64.tar.gz.sha256' -p '*linux-amd64.tar.gz.sha256' -D "$tmp"; then
+            echo "::warning::gh release download failed; resolving the draft through the releases list"
+            gh api --paginate "repos/$repo/releases" \
+              | jq -s --arg v "$VERSION" 'add | map(select(.tag_name == $v)) | .[0].assets // []' \
+              | jq -r '.[] | select(.name | test("(darwin-arm64|linux-amd64)\\.tar\\.gz\\.sha256$")) | "\(.id) \(.name)"' \
+              | while read -r id name; do
+                  gh api -H "Accept: application/octet-stream" "repos/$repo/releases/assets/$id" > "$tmp/$name"
+                done
+          fi
+          darwin_sha="$(cat "$tmp"/*darwin-arm64.tar.gz.sha256 2>/dev/null | awk 'NR==1{print $1}')"
+          linux_sha="$(cat "$tmp"/*linux-amd64.tar.gz.sha256 2>/dev/null | awk 'NR==1{print $1}')"
+          rm -rf "$tmp"
           echo "darwin_sha=$darwin_sha" >> "$GITHUB_OUTPUT"
           echo "linux_sha=$linux_sha" >> "$GITHUB_OUTPUT"
 
@@ -228,9 +241,106 @@ jobs:
             exit 1
           fi
 
+  # Attestation runs in its own job so the build jobs, which execute npx and go
+  # build, never hold an OIDC token or the right to sign.
+  attest:
+    needs: [upload-assets, build-mcpb]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # reading a draft release's assets needs write access
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -Eeuo pipefail
+          gh release download "$VERSION" --repo "${{ github.repository }}" \
+            -p '*.tar.gz' -p '*.mcpb' -p '*.sha256' -D dl
+          (cd dl && shasum -a 256 -c -- *.sha256)
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dl/*.tar.gz
+            dl/*.mcpb
+
+  promote:
+    needs: [upload-assets, build-mcpb, attest, finalize-notes]
+    if: ${{ !cancelled() && needs.upload-assets.result == 'success' && needs.build-mcpb.result == 'success' && needs.attest.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.finalize-notes.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - name: Assert all expected assets are present
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -Eeuo pipefail
+          repo="${{ github.repository }}"
+          # gh may not resolve a draft by tag; fall back to the releases list.
+          if ! rel="$(gh release view "$VERSION" --repo "$repo" --json assets,isDraft 2>/dev/null)"; then
+            rel="$(gh api --paginate "repos/$repo/releases" \
+              | jq -s --arg v "$VERSION" 'add | map(select(.tag_name == $v)) | .[0] | {isDraft: .draft, assets: .assets}')"
+          fi
+          expected=()
+          for t in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64 windows-amd64; do
+            expected+=("obsidian-mcp-${VERSION}-${t}.tar.gz" "obsidian-mcp-${VERSION}-${t}.tar.gz.sha256")
+          done
+          expected+=("obsidian-mcp-${VERSION}.mcpb" "obsidian-mcp-${VERSION}.mcpb.sha256")
+          have="$(printf '%s' "$rel" | jq -r '.assets[].name')"
+          missing=()
+          for n in "${expected[@]}"; do
+            grep -Fxq -- "$n" <<<"$have" || missing+=("$n")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::release $VERSION is missing ${#missing[@]} of ${#expected[@]} assets: ${missing[*]}"
+            exit 1
+          fi
+          echo "draft=$(printf '%s' "$rel" | jq -r '.isDraft')" | tee -a "$GITHUB_ENV"
+
+      - name: Verify provenance of every binary asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -Eeuo pipefail
+          tmp="$(mktemp -d)"
+          gh release download "$VERSION" --repo "${{ github.repository }}" -p '*.tar.gz' -p '*.mcpb' -D "$tmp"
+          for f in "$tmp"/*; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done
+          rm -rf "$tmp"
+
+      - name: Publish release
+        if: env.draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -Eeuo pipefail
+          repo="${{ github.repository }}"
+          # Only the highest version takes the Latest badge: re-running an older
+          # draft must not point releases/latest (install.sh) back at it.
+          current="$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          top="$(printf '%s\n%s\n' "$VERSION" "${current:-v0.0.0}" | sort -V | tail -1)"
+          if [ "$top" = "$VERSION" ]; then latest=--latest; else latest=--latest=false; fi
+          gh release edit "$VERSION" --repo "$repo" --draft=false "$latest"
+
+      - name: Already public
+        if: env.draft != 'true'
+        run: echo "::notice::release is already public; nothing to promote"
+
   sync-homebrew:
-    needs: upload-assets
-    if: inputs.sync_homebrew && vars.HOMEBREW_SYNC_ENABLED == 'true'
+    needs: [promote]
+    if: ${{ !cancelled() && needs.promote.result == 'success' && inputs.sync_homebrew && vars.HOMEBREW_SYNC_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
