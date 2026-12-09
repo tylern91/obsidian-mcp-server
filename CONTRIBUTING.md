@@ -100,8 +100,12 @@ A PR that should ship in a release **finalizes its own release section** in
 `CHANGELOG.md`:
 
 1. Add `## [X.Y.Z] - YYYY-MM-DD` above the previous release heading.
-2. Bump `const Version` in `internal/version/version.go` to match `X.Y.Z`
-   exactly.
+2. Run `bash scripts/set-version.sh X.Y.Z`. It bumps `const Version` in
+   `internal/version/version.go` and the version fields and download URL in
+   `server.json`; `scripts/check-version-sync.sh` fails the PR if any of them
+   disagree with the changelog heading. `server.json`'s `fileSha256` is not
+   known until the release is built, so after publishing, the release workflow
+   opens a `skip-release` PR that records it. Merge that PR.
 3. Leave `## [Unreleased]` in the file — **empty**, as a permanent
    placeholder. Never delete it: the release workflow's empty-notes guard
    silently no-ops a release if `## [Unreleased]` is missing entirely.
