@@ -14,7 +14,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/tylern91/obsidian-mcp-server/releases/download/v0.5.0/obsidian-mcp-v0.5.0.mcpb",
       "version": "0.5.0",
-      "fileSha256": "676df60f405cf6f8758dfd68212bc93a6a6aded47f46afa87d38d2127e665929",
+      "fileSha256": "5d8081d157ff54116818708334e8ca2c0f73dfe5d7a9ebba3210b0215ea36535",
       "transport": {
         "type": "stdio"
       },
