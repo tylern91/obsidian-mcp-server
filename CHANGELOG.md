@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- Claude Code plugin and marketplace manifest. `/plugin install obsidian-mcp --marketplace tylern91/obsidian-mcp-server` registers the server and asks for the vault path at install. The `obsidian-mcp` binary must already be on `PATH`.
+- Release assets (the platform archives and the `.mcpb` bundle) carry build-provenance attestations. Verify one with `gh attestation verify <file> --repo tylern91/obsidian-mcp-server`.
+- `scripts/set-version.sh` bumps `internal/version/version.go`, `server.json` and the plugin manifest together, and `scripts/check-version-sync.sh` fails when they disagree with the changelog heading.
+
+### Changed
+
+- Update `mark3labs/mcp-go` to v1.8.0 (via v1.7.0).
+- Releases are created as drafts and published only after every asset is uploaded, attested and verified, so a failed publish no longer leaves a public release with missing files.
+- After a release is published, a workflow job opens a `skip-release` PR that records the new `.mcpb` checksum in `server.json`.
+- CI runs the tests on macOS and Windows as well as Linux, and builds with Go 1.27.5 (was 1.27.4) for GO-2026-7052.
+
+### Fixed
+
+- The release workflow no longer fails at startup: the publish job now grants the permissions the called workflow requests.
+- `ResolveSessionIdManager` no longer panics when mcp-go passes it a nil request (session cleanup and the idle sweeper).
+- Windows: `sanitizePath` rejects rooted paths such as `/x`, and note writes, moves and deletes retry the rename when another program briefly holds the file open.
+
 ## [0.4.1] - 2026-11-26
 
 ### Security
