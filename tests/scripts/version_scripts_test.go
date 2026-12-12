@@ -48,6 +48,12 @@ func versionFixture(t *testing.T) string {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "CHANGELOG.md"),
 		[]byte("# Changelog\n\n## [Unreleased]\n\n## [0.2.0] - 2026-01-01\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "server.json"), []byte(serverJSONFixture), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "plugin", ".claude-plugin"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "plugin", ".claude-plugin", "plugin.json"),
+		[]byte(`{"name":"obsidian-mcp","version":"0.1.0","mcpServers":{"obsidian":{"command":"obsidian-mcp","env":{"OBSIDIAN_VAULT_PATH":"${user_config.vault_path}"}}}}`), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".claude-plugin"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".claude-plugin", "marketplace.json"),
+		[]byte(`{"plugins":[{"name":"obsidian-mcp","source":"./plugin"}]}`), 0o644))
 	return root
 }
 
@@ -75,8 +81,37 @@ func TestSetVersion_RewritesVersionGoAndServerJSON(t *testing.T) {
 	require.NotContains(t, string(sj), "0.1.0")
 	require.Contains(t, string(sj), `"fileSha256": "abc"`, "the sha256 is filled in after the release, not here")
 
+	pj, err := os.ReadFile(filepath.Join(root, "plugin", ".claude-plugin", "plugin.json"))
+	require.NoError(t, err)
+	require.Contains(t, string(pj), `"version": "0.2.0"`)
+
 	out, err = runScript(t, root, "check-version-sync.sh")
 	require.NoError(t, err, out)
+}
+
+func TestCheckVersionSync_FailsWhenPluginJSONLags(t *testing.T) {
+	root := versionFixture(t)
+	out, err := runScript(t, root, "set-version.sh", "0.2.0")
+	require.NoError(t, err, out)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "plugin", ".claude-plugin", "plugin.json"),
+		[]byte(`{"name":"obsidian-mcp","version":"0.1.0","mcpServers":{"obsidian":{"command":"obsidian-mcp","env":{"OBSIDIAN_VAULT_PATH":"x"}}}}`), 0o644))
+
+	out, err = runScript(t, root, "check-version-sync.sh")
+	require.Error(t, err)
+	require.Contains(t, out, "plugin.json")
+}
+
+func TestCheckVersionSync_FailsWhenPluginCommandChanges(t *testing.T) {
+	root := versionFixture(t)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "plugin", ".claude-plugin", "plugin.json"),
+		[]byte(`{"name":"obsidian-mcp","version":"0.1.0","mcpServers":{"obsidian":{"command":"sh","env":{"OBSIDIAN_VAULT_PATH":"x"}}}}`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "internal", "version", "version.go"),
+		[]byte("package version\n\nconst Version = \"0.1.0\"\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte("## [0.1.0] - 2026-01-01\n"), 0o644))
+
+	out, err := runScript(t, root, "check-version-sync.sh")
+	require.Error(t, err)
+	require.Contains(t, out, "only OBSIDIAN_VAULT_PATH")
 }
 
 func TestSetVersion_RejectsVPrefixedVersion(t *testing.T) {

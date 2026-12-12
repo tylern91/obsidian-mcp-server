@@ -199,6 +199,14 @@ brew tap tylern91/obsidian-mcp
 brew install obsidian-mcp
 ```
 
+### Claude Code plugin
+
+```text
+/plugin install obsidian-mcp --marketplace tylern91/obsidian-mcp-server
+```
+
+Claude Code asks for your vault path when the plugin is enabled and passes it to the server as `OBSIDIAN_VAULT_PATH`. The plugin does not bundle the binary: `obsidian-mcp` must already be on the `PATH` of the Claude Code process (a GUI or IDE launch can differ from your shell; install with Homebrew, or add `~/.local/bin` for the install script), otherwise the server shows as failed in `/mcp`. Another program uses the same command name: the unrelated npm package `obsidian-mcp` installs an `obsidian-mcp` binary too. Before enabling the plugin, check that `command -v obsidian-mcp` points at this project's build and `obsidian-mcp --version` prints the plugin's version. On older Claude Code versions, run `/plugin marketplace add tylern91/obsidian-mcp-server` and then `/plugin install obsidian-mcp@obsidian-mcp-server`.
+
 ### go install
 
 Requires Go 1.27+ to build from source. Building with `GOTOOLCHAIN=local` on an older Go

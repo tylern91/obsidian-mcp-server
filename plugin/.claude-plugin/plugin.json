@@ -1,0 +1,34 @@
+{
+  "name": "obsidian-mcp",
+  "version": "0.4.1",
+  "description": "Read, search and edit notes in an Obsidian vault straight from the filesystem, no Obsidian app required.",
+  "author": {
+    "name": "tylern91",
+    "url": "https://github.com/tylern91"
+  },
+  "homepage": "https://github.com/tylern91/obsidian-mcp-server",
+  "repository": "https://github.com/tylern91/obsidian-mcp-server",
+  "license": "Apache-2.0",
+  "keywords": [
+    "obsidian",
+    "mcp",
+    "notes",
+    "vault"
+  ],
+  "userConfig": {
+    "vault_path": {
+      "type": "directory",
+      "title": "Vault path",
+      "description": "Absolute path to the Obsidian vault to serve.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "obsidian": {
+      "command": "obsidian-mcp",
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "${user_config.vault_path}"
+      }
+    }
+  }
+}
