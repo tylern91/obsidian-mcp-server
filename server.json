@@ -8,13 +8,13 @@
     "url": "https://github.com/tylern91/obsidian-mcp-server",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.4.1",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/tylern91/obsidian-mcp-server/releases/download/v0.3.0/obsidian-mcp-v0.3.0.mcpb",
-      "version": "0.3.0",
-      "fileSha256": "0305a1e67b2b7ca3a8b6306c64299ca41c52754e3a92814d065d091d91b7cac6",
+      "identifier": "https://github.com/tylern91/obsidian-mcp-server/releases/download/v0.4.1/obsidian-mcp-v0.4.1.mcpb",
+      "version": "0.4.1",
+      "fileSha256": "676df60f405cf6f8758dfd68212bc93a6a6aded47f46afa87d38d2127e665929",
       "transport": {
         "type": "stdio"
       },

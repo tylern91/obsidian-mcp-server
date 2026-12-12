@@ -15,6 +15,10 @@ on:
         required: false
         type: boolean
         default: true
+      sync_server_json:
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       version:
@@ -28,6 +32,11 @@ on:
         default: true
       sync_homebrew:
         description: "Push the rendered formula to the Homebrew tap"
+        required: false
+        type: boolean
+        default: true
+      sync_server_json:
+        description: "Open a PR that records the published .mcpb sha256 in server.json"
         required: false
         type: boolean
         default: true
@@ -366,3 +375,85 @@ jobs:
           HOMEBREW_TAP_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ inputs.version }}
         run: bash scripts/update-homebrew-formula.sh "$VERSION"
+
+  # server.json carries the .mcpb sha256, which exists only after the release is
+  # built, so it lands in a follow-up PR instead of the release PR.
+  sync-server-json:
+    needs: [promote]
+    if: ${{ !cancelled() && needs.promote.result == 'success' && inputs.sync_server_json }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Mint scoped App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ secrets.HOMEBREW_APP_ID }}
+          private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
+          owner: tylern91
+          repositories: obsidian-mcp-server
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open server.json sync PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RELEASE_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          ver="${VERSION#v}"
+          asset="obsidian-mcp-${VERSION}.mcpb"
+
+          # GitHub computes a digest for every asset; it must agree with the .sha256 file.
+          sha="$(GH_TOKEN="$RELEASE_TOKEN" gh api "repos/$REPO/releases/tags/$VERSION" \
+            --jq ".assets[] | select(.name == \"$asset\") | .digest" | sed 's/^sha256://')"
+          file_sha="$(GH_TOKEN="$RELEASE_TOKEN" gh release download "$VERSION" --repo "$REPO" \
+            -p "$asset.sha256" -O - | awk 'NR==1{print $1}')"
+          if ! printf '%s' "$sha" | grep -qE '^[0-9a-f]{64}$' || [ "$sha" != "$file_sha" ]; then
+            echo "::error::digest for $asset is '$sha' but $asset.sha256 says '$file_sha'"
+            exit 1
+          fi
+
+          file="$(gh api "repos/$REPO/contents/server.json?ref=main")"
+          cur="$(jq -r .content <<<"$file" | base64 -d)"
+          main_ver="$(jq -r .version <<<"$cur")"
+          if [ "$main_ver" != "$ver" ]; then
+            newest="$(printf '%s\n%s\n' "$main_ver" "$ver" | sort -V | tail -1)"
+            if [ "$newest" = "$main_ver" ]; then
+              echo "::notice::server.json on main is already at $main_ver, newer than $ver; nothing to sync"
+              exit 0
+            fi
+            echo "::error::server.json on main is at $main_ver, not $ver: the release PR did not run scripts/set-version.sh"
+            exit 1
+          fi
+          if [ "$(jq -r '.packages[0].fileSha256' <<<"$cur")" = "$sha" ]; then
+            echo "::notice::server.json already carries the $VERSION sha256"
+            exit 0
+          fi
+          next="$(jq --arg s "$sha" '.packages[0].fileSha256 = $s' <<<"$cur")"
+
+          # Re-runs reuse the branch and the open PR instead of failing on them.
+          branch="chore/sync-server-json-$VERSION"
+          if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
+            file="$(gh api "repos/$REPO/contents/server.json?ref=$branch")"
+          else
+            base="$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)"
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$base" >/dev/null
+          fi
+          blob="$(jq -r .sha <<<"$file")"
+          if [ "$(jq -r .content <<<"$file" | base64 -d | jq -r '.packages[0].fileSha256')" != "$sha" ]; then
+            # A commit made through the contents API is signed by GitHub.
+            gh api -X PUT "repos/$REPO/contents/server.json" \
+              -f message="chore(release): sync server.json sha256 for $VERSION" \
+              -f content="$(printf '%s\n' "$next" | base64 | tr -d '\n')" \
+              -f sha="$blob" -f branch="$branch" >/dev/null
+          fi
+          if [ -z "$(gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --repo "$REPO" --base main --head "$branch" --label skip-release \
+              --title "chore(release): sync server.json sha256 for $VERSION" \
+              --body "Records the sha256 of the published \`$asset\` in \`server.json\`, which is only known once the release assets exist. Opened by the release workflow."
+          fi
