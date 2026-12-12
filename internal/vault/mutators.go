@@ -175,7 +175,7 @@ func (s *Service) DeleteNote(ctx context.Context, path, confirm string, permanen
 	if err := os.MkdirAll(filepath.Dir(trashDst), 0755); err != nil {
 		return &PathError{Op: "delete", Path: path, Err: err}
 	}
-	if err := os.Rename(absPath, trashDst); err != nil {
+	if err := renameFile(absPath, trashDst); err != nil {
 		if os.IsNotExist(err) {
 			return &PathError{Op: "delete", Path: path, Err: ErrNotFound}
 		}
@@ -350,7 +350,7 @@ func (s *Service) moveFileLocked(src, srcAbs, dst, dstAbs string, opts ...WriteO
 		return &PathError{Op: "move", Path: dst, Err: err}
 	}
 
-	if err := os.Rename(srcAbs, dstAbs); err != nil {
+	if err := renameFile(srcAbs, dstAbs); err != nil {
 		if os.IsNotExist(err) {
 			return &PathError{Op: "move", Path: src, Err: ErrNotFound}
 		}
