@@ -3,7 +3,7 @@ module github.com/tylern91/obsidian-mcp-server
 go 1.27.0
 
 require (
-	github.com/mark3labs/mcp-go v1.7.0
+	github.com/mark3labs/mcp-go v1.8.0
 	github.com/pkoukk/tiktoken-go v0.1.8
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/text v0.44.0
