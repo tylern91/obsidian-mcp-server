@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Install section of the release notes extracts the binary from the archive's top-level directory. The previous commands (`install -m 0755 obsidian-mcp ...` right after `tar -xf`) failed because the archives hold `obsidian-mcp-<version>-<os>-<arch>/obsidian-mcp`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

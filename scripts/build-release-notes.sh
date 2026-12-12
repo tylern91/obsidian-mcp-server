@@ -147,24 +147,24 @@ curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${darwin_
 curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${darwin_arm64}.sha256
 shasum -a 256 -c ${darwin_arm64}.sha256
 tar -xf ${darwin_arm64}
-install -m 0755 obsidian-mcp ~/.local/bin/obsidian-mcp
+install -m 0755 ${darwin_arm64%.tar.gz}/obsidian-mcp ~/.local/bin/obsidian-mcp
 
 # macOS (Intel)
 curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${darwin_amd64}
 tar -xf ${darwin_amd64}
-install -m 0755 obsidian-mcp ~/.local/bin/obsidian-mcp
+install -m 0755 ${darwin_amd64%.tar.gz}/obsidian-mcp ~/.local/bin/obsidian-mcp
 
 # Linux (x86_64)
 curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${linux_amd64}
 curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${linux_amd64}.sha256
 shasum -a 256 -c ${linux_amd64}.sha256
 tar -xf ${linux_amd64}
-install -m 0755 obsidian-mcp ~/.local/bin/obsidian-mcp
+install -m 0755 ${linux_amd64%.tar.gz}/obsidian-mcp ~/.local/bin/obsidian-mcp
 
 # Linux (arm64)
 curl -fLO https://github.com/${REPO_SLUG}/releases/download/${version}/${linux_arm64}
 tar -xf ${linux_arm64}
-install -m 0755 obsidian-mcp ~/.local/bin/obsidian-mcp
+install -m 0755 ${linux_arm64%.tar.gz}/obsidian-mcp ~/.local/bin/obsidian-mcp
 
 # Windows (x86_64) — see ${windows_amd64}
 
