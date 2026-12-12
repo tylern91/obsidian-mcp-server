@@ -109,7 +109,7 @@ func TestAtomicWrite_PreservesMode(t *testing.T) {
 
 func TestAtomicWrite_ReadersNeverSeePartialContent(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("replacing a file that a reader has open fails on Windows; the no-reader-error guarantee is POSIX rename semantics")
+		t.Skip("a tight reader loop can still fail an open or the replace on Windows; renameFile retries are covered by rename_windows_test.go")
 	}
 	root := t.TempDir()
 	a := strings.Repeat("a", 1<<18)

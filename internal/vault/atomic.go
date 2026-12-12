@@ -96,7 +96,7 @@ func (s *Service) writeFileAtomic(absPath string, data []byte) error {
 			return err
 		}
 	}
-	if err := os.Rename(tmpName, target); err != nil {
+	if err := renameFile(tmpName, target); err != nil {
 		return err
 	}
 	committed = true
